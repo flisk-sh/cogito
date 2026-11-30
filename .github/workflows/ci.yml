@@ -19,10 +19,20 @@ jobs:
         with:
           bun-version: latest
 
-      - run: bun install --frozen-lockfile || bun install
+      - name: Install dependencies
+        run: |
+          if [ -f package.json ]; then
+            bun install --frozen-lockfile || bun install
+          fi
 
       - name: Lint
-        run: bun run lint || true
+        run: |
+          if [ -f package.json ]; then
+            bun run lint || true
+          fi
 
       - name: Test
-        run: bun test || true
+        run: |
+          if [ -f package.json ]; then
+            bun test || true
+          fi
