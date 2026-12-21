@@ -6,7 +6,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function body(wrap, own) {
   const { readable, writable } = new TransformStream();
   const w = writable.getWriter(), enc = new TextEncoder();
-  (async () => { for (let i = 0; i < N; i++) { await w.write(enc.encode(wrap(frame(i)))); if (i < N - 1) await sleep(GAP); } await w.close(); })();
+  void (async () => { for (let i = 0; i < N; i++) { await w.write(enc.encode(wrap(frame(i)))); if (i < N - 1) await sleep(GAP); } await w.close(); })();
   if (!own) return readable;
   // Our own gzip, one write per frame, to see whether CompressionStream flushes.
   return readable.pipeThrough(new CompressionStream("gzip"));
