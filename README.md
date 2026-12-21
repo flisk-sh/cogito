@@ -8,7 +8,7 @@ wire format, not a renamed "loading...". Plain `fetch`, no SDK, works in today's
 - [server/cogito-server.mjs](server/cogito-server.mjs): `cogitoResponse(req, run)` for Bun, Workers, Deno, Node 18+
 - [examples/](examples/): runnable demo app with a fake model, no API key: `bun examples/server.mjs`
 - [examples/chat/](examples/chat/): a standalone multi-turn chat app on cogito, `bun examples/chat/server.mjs` (fake model; set `ANTHROPIC_API_KEY` for a real one over plain fetch, no SDK)
-- [bench/](bench/): wire-format benchmark and results
+- [docs/bench/](docs/bench/): wire-format benchmark and results
 
 First users: chat.flisk.si and inference.flisk.si.
 

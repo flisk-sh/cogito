@@ -2,8 +2,8 @@
 
 Question: does an edge keep streaming frame by frame when it compresses, or does it hold frames back?
 
-Setup: a throwaway Worker (`bench/cdn/worker.js`, deleted afterwards) sends 30 frames 100 ms apart
-under six routes. `bench/cdn/measure.mjs` reads each response raw (`decompress: false`) with four
+Setup: a throwaway Worker (`docs/bench/cdn/worker.js`, deleted afterwards) sends 30 frames 100 ms apart
+under six routes. `docs/bench/cdn/measure.mjs` reads each response raw (`decompress: false`) with four
 `Accept-Encoding` values and records when each chunk arrives. "Streamed" = at least 15 separate reads
 and the first one before 600 ms. Frames ran for about 3.1 s, so a buffered response shows 1-2 reads at the end.
 
