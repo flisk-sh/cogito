@@ -1,6 +1,6 @@
 # Benchmark results (2026-11-22, bun 1.4.4, macOS)
 
-Run: `bun bench/bench.mjs` (TOKENS=400 default). One answer, every frame flushed.
+Run: `bun docs/bench/bench.mjs` (TOKENS=400 default). One answer, every frame flushed.
 
 ```
 tokens=400  (bytes on the wire, every frame flushed)

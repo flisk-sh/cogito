@@ -51,9 +51,9 @@ Client rules:
 
 Compression is optional. A server that compresses must flush after every frame, and the
 client must be able to read frames as they arrive. Use `zstd` or `br`; `gzip` is not
-recommended (with a flush per frame it was larger than no compression in `bench/RESULTS.md`).
+recommended (with a flush per frame it was larger than no compression in `docs/bench/RESULTS.md`).
 
-Measured on Cloudflare Workers (`bench/CDN.md`): the edge streams every frame and does not
+Measured on Cloudflare Workers (`docs/bench/CDN.md`): the edge streams every frame and does not
 compress this media type, so a stream there goes out as plain NDJSON, which is small enough.
 Do not compress inside a Worker with `CompressionStream`: it buffers and the frames arrive
 together at the end. Where `node:zlib` is available, `server/cogito-server.mjs` compresses
@@ -83,7 +83,7 @@ must treat the answer as incomplete.
 
 `[type: 1 byte][length: varint][payload: utf-8]`, types: 1 text, 2 state, 3 step,
 4 usage, 5 done, 6 hello, 7 error, 8 reasoning. Payloads for step/usage/hello/error are
-the same JSON as in section 4. Draft 0 only specifies this far; see `bench/` for why it
+the same JSON as in section 4. Draft 0 only specifies this far; see `docs/bench/` for why it
 is optional (section 8).
 
 ## 6. What "thinking" means
@@ -107,6 +107,6 @@ We claim only what a client can check:
 
 - Should `bin` exist at all? In our benchmark it won uncompressed (14%) but under
   `br`/`zstd` it is within 6% of NDJSON.
-- Do other proxies flush per frame? Cloudflare does (`bench/CDN.md`); Render and nginx are untested.
+- Do other proxies flush per frame? Cloudflare does (`docs/bench/CDN.md`); Render and nginx are untested.
 - Resume after a dropped connection (`Last-Frame` header?).
 - Frame for cancel (client abort is just closing the request; is that enough?).
