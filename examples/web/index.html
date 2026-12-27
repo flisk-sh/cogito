@@ -17,7 +17,7 @@
  <h1>cogito demo</h1><p class="sub">A fake model streaming over plain fetch. No SDK.</p>
  <form id="f"><input id="q" value="what is cogito?" aria-label="prompt">
   <select id="lvl" aria-label="level"><option value="0">level 0: state</option><option value="1" selected>level 1: steps</option><option value="2">level 2: reasoning</option></select>
-  <select id="start" aria-label="start profile"><option>bin</option><option selected>ndjson</option><option>sse</option></select><button>Send</button></form>
+  <select id="start" aria-label="start profile"><option selected>ndjson</option><option>sse</option></select><button>Send</button></form>
  <div id="status" aria-live="polite"></div><ul id="steps"></ul><div id="answer"></div><div id="meta"></div>
 </main>
 <script type="module">

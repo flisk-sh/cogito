@@ -1,11 +1,10 @@
 // cogito client, draft 0. Zero dependencies, fetch only.
 // for await (const f of cogito("/v1/cogito", { messages })) { ... }
 const ACCEPT = {
-  bin: "application/vnd.flisk.cogito.bin, application/vnd.flisk.cogito+ndjson;q=0.9, text/event-stream;q=0.5",
   ndjson: "application/vnd.flisk.cogito+ndjson, text/event-stream;q=0.5",
   sse: "text/event-stream",
 };
-const LADDER = ["bin", "ndjson", "sse"];
+const LADDER = ["ndjson", "sse"];
 
 // Read with getReader(): Safari before 27 cannot `for await` a response body.
 async function* chunks(body) {
@@ -25,27 +24,12 @@ async function* parse(res) {
   const type = res.headers.get("content-type") || "";
   if (type.startsWith("text/event-stream")) {
     for await (const l of lines(res.body)) if (l.startsWith("data:")) yield JSON.parse(l.slice(5).trim());
-  } else if (type.includes("cogito.bin")) {
-    const TEXT = { 1: "t", 2: "s", 8: "r" }, WRAPPED = { 6: "h", 7: "e" }, WHOLE = new Set([3, 4, 9]);
-    const dec = new TextDecoder(); let buf = new Uint8Array(0);
-    for await (const c of chunks(res.body)) {
-      const n = new Uint8Array(buf.length + c.length); n.set(buf); n.set(c, buf.length); buf = n;
-      while (buf.length >= 2) {
-        let len = 0, shift = 0, i = 1;
-        while (i < buf.length) { const b = buf[i++]; len |= (b & 127) << shift; shift += 7; if (!(b & 128)) break; else if (i >= buf.length) { i = -1; break; } }
-        if (i < 0 || i + len > buf.length) break;
-        const type = buf[0], s = dec.decode(buf.subarray(i, i + len)); buf = buf.subarray(i + len);
-        if (type === 5) yield { d: 1, ...(s ? JSON.parse(s) : {}) };
-        else if (TEXT[type]) yield { [TEXT[type]]: s };
-        else if (WRAPPED[type]) yield { [WRAPPED[type]]: JSON.parse(s) };
-        else if (WHOLE.has(type)) yield JSON.parse(s);   // any other type is a newer frame: skip it
-      }
-    }
   } else { for await (const l of lines(res.body)) yield JSON.parse(l); }
 }
 
 export async function* cogito(url, body, { level = 1, start = "ndjson", helloTimeoutMs = 5000, fetchImpl = fetch, signal } = {}) {
   for (let rung = LADDER.indexOf(start); rung < LADDER.length; rung++) {
+    signal?.throwIfAborted();
     const ctl = new AbortController(); signal?.addEventListener("abort", () => ctl.abort());
     const timer = setTimeout(() => ctl.abort(), helloTimeoutMs);
     let res;
