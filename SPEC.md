@@ -4,17 +4,15 @@ Status: draft 0, written 2026-11-22. Not a standard. Nothing here is final.
 
 cogito is a way for a browser (or any HTTP client) to talk to an AI backend and see
 what the AI is doing while it works: `thinking`, `searching`, `writing`, then the answer.
-It is plain HTTP and plain `fetch`. It needs no SDK, no OpenAI types, no EventSource and
-no WebSocket. It works in every browser that exists today.
+It is plain HTTP and plain `fetch`, with no SDK, EventSource or WebSocket. It needs a browser
+that can read a `fetch` response as a stream.
 
 ## 1. Goals
 
-1. "Thinking" is a first-class part of the stream, not a spinner the app invents.
-2. Works from day one: `fetch()` + `ReadableStream` + `Content-Encoding`.
-3. Small and cheap to parse: a stream is one frame per line, or one binary frame.
-4. One request can degrade gracefully (binary -> NDJSON -> SSE) so a bad proxy never
-   breaks a chat.
-5. Provable claims only (see section 7).
+1. The server says what it is doing, so the app does not guess a label.
+2. Plain `fetch()` and `ReadableStream`.
+3. Cheap to parse: one JSON object per line.
+4. An SSE rung for a proxy that refuses the media type.
 
 Non-goals: tool-calling schemas, model APIs, auth, billing. Those stay in the app.
 
@@ -23,8 +21,8 @@ Non-goals: tool-calling schemas, model APIs, auth, billing. Those stay in the ap
 ```
 POST /v1/cogito HTTP/1.1
 Content-Type: application/json
-Accept: application/vnd.flisk.cogito.bin, application/vnd.flisk.cogito+ndjson;q=0.9, text/event-stream;q=0.5
-Accept-Encoding: zstd, br, gzip
+Accept: application/vnd.flisk.cogito+ndjson, text/event-stream;q=0.5
+Accept-Encoding: gzip
 Cogito-Level: 1
 ```
 
@@ -40,24 +38,20 @@ The server picks the best profile it supports from `Accept` and answers with tha
 
 | Profile | Content-Type | Use when |
 |---|---|---|
-| bin | `application/vnd.flisk.cogito.bin` | both ends are ours, bandwidth matters |
 | ndjson | `application/vnd.flisk.cogito+ndjson` | default, readable with `curl` |
 | sse | `text/event-stream` | a proxy refuses unknown types; each line is `data: <ndjson line>\n\n` |
 
 Client rules:
-- On `406`/`415`, or no `hello` frame within 5 s, retry once on the next rung down.
-- A server must not retry on the client's behalf. The client owns the ladder.
-- All profiles carry the same frames (section 4); only the encoding differs.
+- On `406`/`415`, a failed request, or no frame within 5 s, try the next rung once.
+- That sends the request again, so the server may run the model twice. A client whose request has side effects
+  must not use the ladder.
+- A server must not retry on the client's behalf.
 
-Compression is optional. A server that compresses must flush after every frame, and the
-client must be able to read frames as they arrive. Prefer `gzip` with a sync flush: on real text,
-flushed per frame, `br` and `zstd` made NDJSON larger than no compression (`docs/bench/RESULTS.md`).
+Compression is optional and `gzip` only, sync-flushed after every frame: on real text, flushed per frame, `br` and
+`zstd` made the stream larger than no compression (`docs/bench/RESULTS.md`).
 
-Measured on Cloudflare Workers (`docs/bench/CDN.md`): the edge streams every frame and does not
-compress this media type, so a stream there goes out as plain NDJSON, which is small enough.
-Do not compress inside a Worker with `CompressionStream`: it buffers and the frames arrive
-together at the end. Where `node:zlib` is available, `server/cogito-server.mjs` compresses
-with a flush per frame.
+Cloudflare's edge streamed every frame and did not compress this media type (`docs/bench/CDN.md`, 2026-11-23).
+Do not compress inside a Worker with `CompressionStream`: it held every frame until the end.
 
 ## 4. Frames (ndjson profile)
 
@@ -73,19 +67,16 @@ One JSON object per line, one discriminating key per frame.
 | `{"u":[812,400]}` | usage: input and output tokens |
 | `{"e":{"c":"rate_limit","m":"..."}}` | error: stable code, human message |
 | `{"x":{...}}` | extension: an app-defined event, ignored by clients that do not know it (chat.flisk.si carries its own events this way) |
-| `{"d":1,"sig":"..."}` | done; `sig` optional (section 7) |
+| `{"d":1}` | done |
 
 Rules: the first frame is `h`. The last is `d` or `e`. Unknown keys must be ignored,
 so frames can be added without a version bump. A client that has not received `d`
 must treat the answer as incomplete.
 
-## 5. Frames (bin profile)
+## 5. Removed: the binary profile
 
-`[type: 1 byte][length: varint][payload: utf-8]`, types: 1 text, 2 state, 3 step,
-4 usage, 5 done, 6 hello, 7 error, 8 reasoning, 9 any other frame (`x`, or a newer key).
-Text, state and reasoning are the bare string. Hello and error are the JSON of the value of `h` or `e`.
-Step, usage and type 9 are the whole frame as JSON. Done is empty, or JSON with the frame's other
-fields. A client skips a type it does not know. It is optional (section 8).
+Draft 0 had a length-prefixed binary rung. Under per-frame `gzip` it was about 4% smaller than NDJSON, no server of
+ours used it, and it garbled three kinds of frame until 2026-12-27. It is gone.
 
 ## 6. What "thinking" means
 
@@ -93,21 +84,14 @@ fields. A client skips a type it does not know. It is optional (section 8).
 "thinking..." label and the open `p` steps as detail. A client that understands none of
 this can ignore every frame except `t`, and still render the answer.
 
-## 7. Security claims
+## 7. What is not promised
 
-We claim only what a client can check:
-- `h.ret` states the server's retention promise: `none`, `session` or `logged`.
-  This is a declaration by the server, not proof.
-- `d.sig` is an optional Ed25519 signature over the SHA-256 of all frame bytes, with the
-  key published by the server at `/.well-known/cogito-keys`. It proves who produced the
-  stream and that nothing was changed in transit or by a proxy.
-- Draft 0 does **not** claim zero knowledge. The server sees the prompt. Zero knowledge
-  needs confidential compute with attestation; track it as a later profile.
+- `h.ret` is the server's statement about retention (`none`, `session` or `logged`). Nothing checks it.
+- Frames are not signed. Integrity is what TLS gives.
+- The server sees the prompt.
 
 ## 8. Open questions
 
-- Should `bin` exist at all? In our benchmark it is 41% smaller than NDJSON uncompressed,
-  and about 4% smaller under `gzip`.
-- Do other proxies flush per frame? Cloudflare does (`docs/bench/CDN.md`); Render and nginx are untested.
+- Do other proxies flush per frame? Render and nginx are untested.
 - Resume after a dropped connection (`Last-Frame` header?).
 - Frame for cancel (client abort is just closing the request; is that enough?).

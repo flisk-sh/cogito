@@ -1,7 +1,7 @@
 # cogito
 
-An AI-native streaming protocol for the browser. "Thinking..." as a real part of the
-wire format, not a renamed "loading...". Plain `fetch`, no SDK, works in today's browsers.
+A small streaming format for AI answers: one `fetch`, one JSON object per line, with frames that say what the server
+is doing (`thinking`, `searching`, `writing`) next to the text. Draft 0, not a standard.
 
 - [SPEC.md](SPEC.md): draft 0 of the protocol
 - [client/cogito.mjs](client/cogito.mjs): zero-dependency client with the fallback ladder
@@ -13,7 +13,8 @@ wire format, not a renamed "loading...". Plain `fetch`, no SDK, works in today's
 **Try it: [cogito.flisk.si](https://cogito.flisk.si)** (the [small demo](examples/) and the [chat](https://cogito.flisk.si/chat), fake models, nothing stored).
 **How it works, with pictures: [the article](https://pages.flisk.si/@flisk-sh/cogito/).**
 
-First users: chat.flisk.si and inference.flisk.si.
+chat.flisk.si and inference.flisk.si send this format with their own small encoders. Neither uses the client or server
+helper from this repository yet.
 
 ```js
 import { cogito } from "./client/cogito.mjs";
@@ -23,4 +24,4 @@ for await (const f of cogito("/v1/cogito", { messages })) {
 }
 ```
 
-Test: `bun test client server examples`. Draft, not a standard.
+Test: `bun test client server examples`.

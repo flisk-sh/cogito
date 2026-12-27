@@ -1,9 +1,7 @@
 // cogito server helper, draft 0. Zero dependencies, Web-standard Request/Response
 // (runs on Bun, Cloudflare Workers, Deno, Node 18+).
 //   return cogitoResponse(req, async (emit, ctx) => { emit({ s: "thinking" }); ... emit({ t: "Hi" }); });
-const TYPES = { t: 1, s: 2, p: 3, u: 4, d: 5, h: 6, e: 7, r: 8 };
-const OTHER = 9; // x and any newer key: the whole frame as JSON
-const MEDIA = { bin: "application/vnd.flisk.cogito.bin", ndjson: "application/vnd.flisk.cogito+ndjson", sse: "text/event-stream" };
+const MEDIA = { ndjson: "application/vnd.flisk.cogito+ndjson", sse: "text/event-stream" };
 const enc = new TextEncoder();
 
 function negotiate(accept) {
@@ -21,38 +19,17 @@ function negotiate(accept) {
   return null;
 }
 
-// Compression: gzip, br or zstd (in that order: smallest first when flushed per frame, docs/bench/RESULTS.md) when the client accepts it, flushed after every frame so each frame leaves at once.
-// Needs node:zlib (Bun, Node, Workers with nodejs_compat); without it the stream is sent as is and the edge may compress it.
+// Compression: gzip when the client accepts it, sync-flushed after every frame so each frame leaves at once. br and zstd are
+// not offered: flushed per frame they made real text larger (docs/bench/RESULTS.md).
+// Needs node:zlib (Bun, Node, Workers with nodejs_compat); without it the stream is sent as is.
 let zlib = null;
 try { zlib = await import("node:zlib"); } catch { /* no node:zlib on this runtime */ }
-const CODECS = {
-  zstd: () => zlib?.createZstdCompress && { z: zlib.createZstdCompress(), flush: (z) => z.flush() },
-  br: () => zlib?.createBrotliCompress && { z: zlib.createBrotliCompress({ params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } }), flush: (z) => z.flush() },
-  gzip: () => zlib?.createGzip && { z: zlib.createGzip(), flush: (z) => z.flush(zlib.constants.Z_SYNC_FLUSH) },
-};
-const AVAILABLE = { zstd: !!zlib?.createZstdCompress, br: !!zlib?.createBrotliCompress, gzip: !!zlib?.createGzip };
-function pickCodec(acceptEncoding) {
-  const has = new Set((acceptEncoding ?? "").split(",").map((s) => s.split(";")[0].trim().toLowerCase()));
-  return ["gzip", "br", "zstd"].find((c) => has.has(c) && AVAILABLE[c]);
-}
+const acceptsGzip = (header) => !!zlib?.createGzip && (header ?? "").split(",").some((s) => {
+  const [name, q] = s.split(";").map((x) => x.trim().toLowerCase());
+  return name === "gzip" && q !== "q=0";
+});
 
-function varint(n) { const o = []; while (n > 127) { o.push((n & 127) | 128); n >>>= 7; } o.push(n); return o; }
-
-function encode(fmt, frame) {
-  if (fmt === "ndjson") return enc.encode(JSON.stringify(frame) + "\n");
-  if (fmt === "sse") return enc.encode(`data: ${JSON.stringify(frame)}\n\n`);
-  const key = Object.keys(frame)[0], v = frame[key];
-  let text;
-  if (key === "t" || key === "s" || key === "r") text = v;
-  else if (key === "h" || key === "e") text = JSON.stringify(v);
-  else if (key === "d") { const { d, ...rest } = frame; text = Object.keys(rest).length ? JSON.stringify(rest) : ""; }
-  else text = JSON.stringify(frame);
-  const body = enc.encode(text);
-  const head = [TYPES[key] ?? OTHER, ...varint(body.length)];
-  const out = new Uint8Array(head.length + body.length);
-  out.set(head); out.set(body, head.length);
-  return out;
-}
+const encode = (fmt, frame) => enc.encode(fmt === "sse" ? `data: ${JSON.stringify(frame)}\n\n` : JSON.stringify(frame) + "\n");
 
 export function cogitoResponse(req, run, { maxLevel = 2, retention = "none", id, compress = true } = {}) {
   const fmt = negotiate(req.headers.get("accept"));
@@ -60,15 +37,15 @@ export function cogitoResponse(req, run, { maxLevel = 2, retention = "none", id,
   const asked = Number.parseInt(req.headers.get("cogito-level") ?? "1", 10);
   const level = Math.min(Number.isNaN(asked) ? 1 : Math.max(asked, 0), maxLevel);
   const runId = id ?? "r_" + crypto.randomUUID().slice(0, 8);
-  const codec = compress ? pickCodec(req.headers.get("accept-encoding")) : null;
+  const gzip = compress && acceptsGzip(req.headers.get("accept-encoding"));
   const ctl = new AbortController();
   req.signal?.addEventListener("abort", () => ctl.abort());
 
   const stream = new ReadableStream({
     async start(c) {
-      const zc = codec ? CODECS[codec]() : null;
-      if (zc) { zc.z.on("data", (d) => { if (!ctl.signal.aborted) c.enqueue(new Uint8Array(d)); }); zc.z.on("error", () => ctl.abort()); }
-      const write = (bytes) => { if (ctl.signal.aborted) return; if (zc) { zc.z.write(bytes); zc.flush(zc.z); } else c.enqueue(bytes); };
+      const z = gzip ? zlib.createGzip() : null;
+      if (z) { z.on("data", (d) => { if (!ctl.signal.aborted) c.enqueue(new Uint8Array(d)); }); z.on("error", () => ctl.abort()); }
+      const write = (bytes) => { if (ctl.signal.aborted) return; if (z) { z.write(bytes); z.flush(zlib.constants.Z_SYNC_FLUSH); } else c.enqueue(bytes); };
       const send = (f) => write(encode(fmt, f));
       const emit = (f) => {
         const k = Object.keys(f)[0];
@@ -80,10 +57,10 @@ export function cogitoResponse(req, run, { maxLevel = 2, retention = "none", id,
       send({ h: { v: 1, id: runId, lvl: level, ret: retention, fmt } });
       try { await run(emit, { level, signal: ctl.signal, request: req }); send({ d: 1 }); }
       catch (err) { send({ e: { c: err?.code ?? "internal", m: String(err?.message ?? err) } }); }
-      if (zc) await new Promise((r) => { zc.z.on("end", r); zc.z.on("close", r); zc.z.end(); });
+      if (z) await new Promise((r) => { z.on("end", r); z.on("close", r); z.end(); });
       try { c.close(); } catch {}
     },
     cancel() { ctl.abort(); },
   });
-  return new Response(stream, { headers: { "content-type": MEDIA[fmt], "cache-control": "no-store", "x-accel-buffering": "no", vary: "Accept, Accept-Encoding, Cogito-Level", ...(codec ? { "content-encoding": codec } : {}) } });
+  return new Response(stream, { headers: { "content-type": MEDIA[fmt], "cache-control": "no-store", "x-accel-buffering": "no", vary: "Accept, Accept-Encoding, Cogito-Level", ...(gzip ? { "content-encoding": "gzip" } : {}) } });
 }

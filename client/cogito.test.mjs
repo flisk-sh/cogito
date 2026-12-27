@@ -15,26 +15,6 @@ test("falls back from 415 to sse", async () => {
     : new Response(frames.map((f) => `data: ${JSON.stringify(f)}\n\n`).join(""), { headers: { "content-type": "text/event-stream" } }));
   expect(await collect(cogito(`http://localhost:${s.port}/`, {}))).toEqual(frames); s.stop();
 });
-test("bin profile", async () => {
-  const enc = new TextEncoder(), parts = [];
-  const put = (t, str) => { const b = enc.encode(str); parts.push(Uint8Array.from([t, b.length, ...b])); };
-  put(6, JSON.stringify(frames[0].h)); put(2, "thinking"); put(1, "Hi"); put(1, "!"); parts.push(Uint8Array.from([5, 0]));
-  const s = server(() => new Response(new Blob(parts), { headers: { "content-type": "application/vnd.flisk.cogito.bin" } }));
-  expect(await collect(cogito(`http://localhost:${s.port}/`, {}, { start: "bin" }))).toEqual(frames); s.stop();
-});
-test("bin profile waits for the length byte after a lone frame type", async () => {
-  const hello = new TextEncoder().encode(JSON.stringify(frames[0].h));
-  const chunks = [[6], [hello.length, ...hello, 1], [2, 72, 105, 5], [0]];
-  const fetchImpl = Object.assign(async () => new Response(new ReadableStream({
-    start(controller) {
-      for (const chunk of chunks) controller.enqueue(Uint8Array.from(chunk));
-      controller.close();
-    },
-  }), { headers: { "content-type": "application/vnd.flisk.cogito.bin" } }), { preconnect() {} });
-
-  expect(await collect(cogito("https://example.test/", {}, { start: "bin", fetchImpl })))
-    .toEqual([frames[0], { t: "Hi" }, { d: 1 }]);
-});
 test("incomplete stream throws", async () => {
   const s = server(() => new Response(nd(frames.slice(0, 3)), { headers: { "content-type": "application/vnd.flisk.cogito+ndjson" } }));
   await expect(collect(cogito(`http://localhost:${s.port}/`, {}))).rejects.toThrow("without a done");
@@ -50,4 +30,9 @@ test("reads a body that has no async iterator (Safari before 27), with one reque
   };
   expect(await collect(cogito("https://example.test/", {}, { fetchImpl }))).toEqual(frames);
   expect(posts).toBe(1);
+});
+test("an already aborted signal sends nothing", async () => {
+  let posts = 0;
+  await expect(collect(cogito("https://example.test/", {}, { signal: AbortSignal.abort(), fetchImpl: async () => { posts++; return new Response(""); } }))).rejects.toThrow();
+  expect(posts).toBe(0);
 });
