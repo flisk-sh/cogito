@@ -2,6 +2,7 @@
 // (runs on Bun, Cloudflare Workers, Deno, Node 18+).
 //   return cogitoResponse(req, async (emit, ctx) => { emit({ s: "thinking" }); ... emit({ t: "Hi" }); });
 const TYPES = { t: 1, s: 2, p: 3, u: 4, d: 5, h: 6, e: 7, r: 8 };
+const OTHER = 9; // x and any newer key: the whole frame as JSON
 const MEDIA = { bin: "application/vnd.flisk.cogito.bin", ndjson: "application/vnd.flisk.cogito+ndjson", sse: "text/event-stream" };
 const enc = new TextEncoder();
 
@@ -20,7 +21,7 @@ function negotiate(accept) {
   return null;
 }
 
-// Compression: zstd, br or gzip when the client accepts it, flushed after every frame so each frame leaves at once.
+// Compression: gzip, br or zstd (in that order: smallest first when flushed per frame, docs/bench/RESULTS.md) when the client accepts it, flushed after every frame so each frame leaves at once.
 // Needs node:zlib (Bun, Node, Workers with nodejs_compat); without it the stream is sent as is and the edge may compress it.
 let zlib = null;
 try { zlib = await import("node:zlib"); } catch { /* no node:zlib on this runtime */ }
@@ -32,7 +33,7 @@ const CODECS = {
 const AVAILABLE = { zstd: !!zlib?.createZstdCompress, br: !!zlib?.createBrotliCompress, gzip: !!zlib?.createGzip };
 function pickCodec(acceptEncoding) {
   const has = new Set((acceptEncoding ?? "").split(",").map((s) => s.split(";")[0].trim().toLowerCase()));
-  return ["zstd", "br", "gzip"].find((c) => has.has(c) && AVAILABLE[c]);
+  return ["gzip", "br", "zstd"].find((c) => has.has(c) && AVAILABLE[c]);
 }
 
 function varint(n) { const o = []; while (n > 127) { o.push((n & 127) | 128); n >>>= 7; } o.push(n); return o; }
@@ -41,8 +42,16 @@ function encode(fmt, frame) {
   if (fmt === "ndjson") return enc.encode(JSON.stringify(frame) + "\n");
   if (fmt === "sse") return enc.encode(`data: ${JSON.stringify(frame)}\n\n`);
   const key = Object.keys(frame)[0], v = frame[key];
-  const body = enc.encode(key === "t" || key === "s" || key === "r" ? v : key === "d" ? "" : JSON.stringify(key === "h" || key === "e" ? v : frame));
-  return Uint8Array.from([TYPES[key], ...varint(body.length), ...body]);
+  let text;
+  if (key === "t" || key === "s" || key === "r") text = v;
+  else if (key === "h" || key === "e") text = JSON.stringify(v);
+  else if (key === "d") { const { d, ...rest } = frame; text = Object.keys(rest).length ? JSON.stringify(rest) : ""; }
+  else text = JSON.stringify(frame);
+  const body = enc.encode(text);
+  const head = [TYPES[key] ?? OTHER, ...varint(body.length)];
+  const out = new Uint8Array(head.length + body.length);
+  out.set(head); out.set(body, head.length);
+  return out;
 }
 
 export function cogitoResponse(req, run, { maxLevel = 2, retention = "none", id, compress = true } = {}) {

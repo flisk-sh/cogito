@@ -7,9 +7,15 @@ const ACCEPT = {
 };
 const LADDER = ["bin", "ndjson", "sse"];
 
+// Read with getReader(): Safari before 27 cannot `for await` a response body.
+async function* chunks(body) {
+  const reader = body.getReader();
+  try { for (;;) { const { done, value } = await reader.read(); if (done) return; yield value; } }
+  finally { reader.cancel().catch(() => {}); }
+}
 async function* lines(body) {
   const dec = new TextDecoder(); let buf = "";
-  for await (const chunk of body) {
+  for await (const chunk of chunks(body)) {
     buf += dec.decode(chunk, { stream: true });
     let i; while ((i = buf.indexOf("\n")) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); if (l.trim()) yield l; }
   }
@@ -20,17 +26,19 @@ async function* parse(res) {
   if (type.startsWith("text/event-stream")) {
     for await (const l of lines(res.body)) if (l.startsWith("data:")) yield JSON.parse(l.slice(5).trim());
   } else if (type.includes("cogito.bin")) {
-    const T = { 1: "t", 2: "s", 6: "h", 3: "p", 4: "u", 7: "e", 8: "r" };
+    const TEXT = { 1: "t", 2: "s", 8: "r" }, WRAPPED = { 6: "h", 7: "e" }, WHOLE = new Set([3, 4, 9]);
     const dec = new TextDecoder(); let buf = new Uint8Array(0);
-    for await (const c of res.body) {
+    for await (const c of chunks(res.body)) {
       const n = new Uint8Array(buf.length + c.length); n.set(buf); n.set(c, buf.length); buf = n;
       while (buf.length >= 2) {
         let len = 0, shift = 0, i = 1;
         while (i < buf.length) { const b = buf[i++]; len |= (b & 127) << shift; shift += 7; if (!(b & 128)) break; else if (i >= buf.length) { i = -1; break; } }
         if (i < 0 || i + len > buf.length) break;
         const type = buf[0], s = dec.decode(buf.subarray(i, i + len)); buf = buf.subarray(i + len);
-        if (type === 5) { yield { d: 1 }; continue; }
-        yield { [T[type]]: type === 1 || type === 2 || type === 8 ? s : JSON.parse(s) };
+        if (type === 5) yield { d: 1, ...(s ? JSON.parse(s) : {}) };
+        else if (TEXT[type]) yield { [TEXT[type]]: s };
+        else if (WRAPPED[type]) yield { [WRAPPED[type]]: JSON.parse(s) };
+        else if (WHOLE.has(type)) yield JSON.parse(s);   // any other type is a newer frame: skip it
       }
     }
   } else { for await (const l of lines(res.body)) yield JSON.parse(l); }

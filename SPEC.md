@@ -50,8 +50,8 @@ Client rules:
 - All profiles carry the same frames (section 4); only the encoding differs.
 
 Compression is optional. A server that compresses must flush after every frame, and the
-client must be able to read frames as they arrive. Use `zstd` or `br`; `gzip` is not
-recommended (with a flush per frame it was larger than no compression in `docs/bench/RESULTS.md`).
+client must be able to read frames as they arrive. Prefer `gzip` with a sync flush: on real text,
+flushed per frame, `br` and `zstd` made NDJSON larger than no compression (`docs/bench/RESULTS.md`).
 
 Measured on Cloudflare Workers (`docs/bench/CDN.md`): the edge streams every frame and does not
 compress this media type, so a stream there goes out as plain NDJSON, which is small enough.
@@ -82,9 +82,10 @@ must treat the answer as incomplete.
 ## 5. Frames (bin profile)
 
 `[type: 1 byte][length: varint][payload: utf-8]`, types: 1 text, 2 state, 3 step,
-4 usage, 5 done, 6 hello, 7 error, 8 reasoning. Payloads for step/usage/hello/error are
-the same JSON as in section 4. Draft 0 only specifies this far; see `docs/bench/` for why it
-is optional (section 8).
+4 usage, 5 done, 6 hello, 7 error, 8 reasoning, 9 any other frame (`x`, or a newer key).
+Text, state and reasoning are the bare string. Hello and error are the JSON of the value of `h` or `e`.
+Step, usage and type 9 are the whole frame as JSON. Done is empty, or JSON with the frame's other
+fields. A client skips a type it does not know. It is optional (section 8).
 
 ## 6. What "thinking" means
 
@@ -105,8 +106,8 @@ We claim only what a client can check:
 
 ## 8. Open questions
 
-- Should `bin` exist at all? In our benchmark it won uncompressed (14%) but under
-  `br`/`zstd` it is within 6% of NDJSON.
+- Should `bin` exist at all? In our benchmark it is 41% smaller than NDJSON uncompressed,
+  and about 4% smaller under `gzip`.
 - Do other proxies flush per frame? Cloudflare does (`docs/bench/CDN.md`); Render and nginx are untested.
 - Resume after a dropped connection (`Last-Frame` header?).
 - Frame for cancel (client abort is just closing the request; is that enough?).

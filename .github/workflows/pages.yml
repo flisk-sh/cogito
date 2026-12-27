@@ -1,0 +1,28 @@
+name: Article
+
+# Publishes docs/article to https://pages.flisk.si/@flisk-sh/cogito/. No secret: the job's OIDC token names the owner.
+on:
+  push:
+    branches: [main]
+    paths: [docs/article/**, .github/workflows/pages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: flisk-sh/pages@d8dcb3f0f051c4dd25f4742bcaf47a7fc6343d35 # main
+        with:
+          path: docs/article
+          command: publish
+          slug: cogito
