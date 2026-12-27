@@ -1,50 +1,37 @@
 // cogito client, draft 0. Zero dependencies, fetch only.
-// for await (const f of cogito("/v1/cogito", { messages })) { ... }
-const ACCEPT = {
-  ndjson: "application/vnd.flisk.cogito+ndjson, text/event-stream;q=0.5",
-  sse: "text/event-stream",
-};
-const LADDER = ["ndjson", "sse"];
+// let answer = "";
+// for await (const f of cogito("/v1/cogito", { messages })) {
+//   if (f.t) answer += f.t;              // streamed text
+//   if (f.a !== undefined) answer = f.a; // the whole answer, replaces what was streamed
+// }
+export const COGITO_TYPE = "application/vnd.flisk.cogito+ndjson";
 
 // Read with getReader(): Safari before 27 cannot `for await` a response body.
-async function* chunks(body) {
-  const reader = body.getReader();
-  try { for (;;) { const { done, value } = await reader.read(); if (done) return; yield value; } }
-  finally { reader.cancel().catch(() => {}); }
-}
 async function* lines(body) {
-  const dec = new TextDecoder(); let buf = "";
-  for await (const chunk of chunks(body)) {
-    buf += dec.decode(chunk, { stream: true });
-    let i; while ((i = buf.indexOf("\n")) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); if (l.trim()) yield l; }
-  }
-  if (buf.trim()) yield buf;
-}
-async function* parse(res) {
-  const type = res.headers.get("content-type") || "";
-  if (type.startsWith("text/event-stream")) {
-    for await (const l of lines(res.body)) if (l.startsWith("data:")) yield JSON.parse(l.slice(5).trim());
-  } else { for await (const l of lines(res.body)) yield JSON.parse(l); }
+  const reader = body.getReader(), dec = new TextDecoder();
+  let buf = "";
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      buf += done ? dec.decode() + "\n" : dec.decode(value, { stream: true });
+      let i; while ((i = buf.indexOf("\n")) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); if (l.trim()) yield l; }
+      if (done) return;
+    }
+  } finally { reader.cancel().catch(() => {}); }
 }
 
-export async function* cogito(url, body, { level = 1, start = "ndjson", helloTimeoutMs = 5000, fetchImpl = fetch, signal } = {}) {
-  for (let rung = LADDER.indexOf(start); rung < LADDER.length; rung++) {
-    signal?.throwIfAborted();
-    const ctl = new AbortController(); signal?.addEventListener("abort", () => ctl.abort());
-    const timer = setTimeout(() => ctl.abort(), helloTimeoutMs);
-    let res;
-    try {
-      res = await fetchImpl(url, { method: "POST", signal: ctl.signal, body: JSON.stringify(body),
-        headers: { "content-type": "application/json", accept: ACCEPT[LADDER[rung]], "cogito-level": String(level) } });
-    } catch (e) { clearTimeout(timer); if (signal?.aborted) throw e; continue; }
-    if (res.status === 406 || res.status === 415) { clearTimeout(timer); continue; }
-    if (!res.ok) { clearTimeout(timer); throw new Error(`cogito: HTTP ${res.status}`); }
-    let first = true;
-    try {
-      for await (const frame of parse(res)) { if (first) { clearTimeout(timer); first = false; } yield frame; if (frame.d || frame.e) return; }
-    } catch (e) { if (first && !signal?.aborted) { clearTimeout(timer); continue; } throw e; }
-    clearTimeout(timer);
-    if (!first) throw new Error("cogito: stream ended without a done frame");
+export async function* cogito(url, body, { level = 1, fetchImpl = fetch, signal, headers = {} } = {}) {
+  const res = await fetchImpl(url, { method: "POST", signal, body: JSON.stringify(body),
+    headers: { ...headers, "content-type": "application/json", accept: COGITO_TYPE, "cogito-level": String(level) } });
+  if (!res.ok) throw new Error(`cogito: HTTP ${res.status}`);
+  if (!(res.headers.get("content-type") || "").startsWith(COGITO_TYPE)) throw new Error("cogito: the server did not answer with cogito");
+  let first = true;
+  for await (const line of lines(res.body)) {
+    const frame = JSON.parse(line);
+    if (first && !frame.h) throw new Error("cogito: the first frame is not hello");
+    first = false;
+    yield frame;
+    if (frame.d || frame.e) return;
   }
-  throw new Error("cogito: no profile worked");
+  throw new Error("cogito: stream ended without a done frame");
 }
