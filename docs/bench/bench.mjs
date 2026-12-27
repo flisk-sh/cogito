@@ -1,11 +1,12 @@
 // Compares stream encodings for one realistic AI answer, per-frame flushed
 // (what a live token stream really does), under gzip, brotli and zstd.
+import fs from "node:fs";
 import zlib from "node:zlib";
 
-const WORDS = ("the model reads your question then plans a short answer and calls a tool to check the " +
-  "price before writing the final reply with sources so you can verify each claim yourself").split(" ");
+// Real prose (the first 400 words of the spec as it was). A short repeated sentence flatters br and zstd.
+const WORDS = fs.readFileSync(new URL("./sample.txt", import.meta.url), "utf8").match(/\s*\S+/g);
 const N_TOKENS = Number(process.env.TOKENS || 400);
-const tokens = Array.from({ length: N_TOKENS }, (_, i) => (i ? " " : "") + WORDS[(i * 7) % WORDS.length]);
+const tokens = Array.from({ length: N_TOKENS }, (_, i) => WORDS[i % WORDS.length]);
 
 // Logical frames: 1 state, 3 steps (start+done each), N text deltas, usage, done.
 function logical() {
@@ -45,16 +46,17 @@ const FORMATS = {
 
 const CODECS = {
   none: null,
-  gzip: () => zlib.createGzip({ flush: zlib.constants.Z_SYNC_FLUSH }),
+  gzip: () => zlib.createGzip(),
   br: () => zlib.createBrotliCompress({ params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } }),
   zstd: () => zlib.createZstdCompress(),
 };
 
-async function wire(frames, mk) {
+async function wire(frames, mk, kind) {
   if (!mk) return { bytes: frames.reduce((a, b) => a + b.length, 0), ms: 0 };
   const z = mk(); let bytes = 0; z.on("data", (c) => (bytes += c.length));
   const t0 = performance.now();
-  for (const fr of frames) { z.write(fr); await new Promise((r) => z.flush(r)); }
+  for (const fr of frames) { z.write(fr); // flush() with no kind is a FULL flush on gzip, which forgets the history: ask for a sync flush.
+    await new Promise((r) => (kind === undefined ? z.flush(r) : z.flush(kind, r))); }
   await new Promise((r) => { z.end(); z.on("end", r); z.resume(); });
   return { bytes, ms: performance.now() - t0 };
 }
@@ -63,7 +65,7 @@ const out = [];
 for (const [name, build] of Object.entries(FORMATS)) {
   const frames = build(); const row = { format: name, frames: frames.length };
   for (const [c, mk] of Object.entries(CODECS)) {
-    try { const r = await wire(frames, mk); row[c] = r.bytes; row[c + "_ms"] = +r.ms.toFixed(1); } catch (e) { row[c] = "n/a"; }
+    try { const r = await wire(frames, mk, c === "gzip" ? zlib.constants.Z_SYNC_FLUSH : undefined); row[c] = r.bytes; row[c + "_ms"] = +r.ms.toFixed(1); } catch (e) { row[c] = "n/a"; }
   }
   out.push(row);
 }

@@ -1,6 +1,6 @@
 // Standalone demo chat on cogito. Fake model by default; set ANTHROPIC_API_KEY for a real one.
 //   bun examples/chat/server.mjs   ->  http://localhost:8788
-import { cogitoResponse } from "../../server/cogito-server.mjs";
+import { chatRoute } from "./route.mjs";
 import { fakeModel, anthropicModel, openrouterModel } from "./models.mjs";
 
 const model = process.env.OPENROUTER_API_KEY
@@ -12,13 +12,7 @@ const model = process.env.OPENROUTER_API_KEY
 export function handle(req, m = model) {
   const url = new URL(req.url);
   if (req.method === "POST" && url.pathname === "/v1/cogito") {
-    return req.json().catch(() => ({})).then(({ messages = [] }) => {
-      const clean = (Array.isArray(messages) ? messages : []).slice(-40)
-        .filter((x) => x && (x.role === "user" || x.role === "assistant") && typeof x.content === "string")
-        .map((x) => ({ role: x.role, content: x.content.slice(0, 8000) }));
-      if (!clean.length || clean.at(-1).role !== "user") return new Response("messages must end with a user message", { status: 400 });
-      return cogitoResponse(req, (emit, ctx) => m(clean, emit, ctx));
-    });
+    return chatRoute(req, m);
   }
   if (url.pathname === "/cogito.mjs") return new Response(Bun.file(new URL("../../client/cogito.mjs", import.meta.url)), { headers: { "content-type": "text/javascript" } });
   if (url.pathname === "/") return new Response(Bun.file(new URL("web/index.html", import.meta.url)), { headers: { "content-type": "text/html" } });

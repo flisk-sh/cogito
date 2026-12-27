@@ -58,15 +58,22 @@ for (const codec of ["zstd", "br", "gzip"]) {
     s.stop();
   });
 }
-test("prefers zstd over br over gzip, and no codec when none accepted", async () => {
+test("prefers gzip over br over zstd, and no codec when none accepted", async () => {
   const s = Bun.serve({ port: 0, fetch: (req) => cogitoResponse(req, async () => {}) });
   const enc = async (h) => (await fetch(`http://localhost:${s.port}/`, { method: "POST", headers: h })).headers.get("content-encoding");
-  expect(await enc({ "accept-encoding": "gzip, br, zstd" })).toBe("zstd");
-  expect(await enc({ "accept-encoding": "gzip, br" })).toBe("br");
+  expect(await enc({ "accept-encoding": "gzip, br, zstd" })).toBe("gzip");
+  expect(await enc({ "accept-encoding": "br, zstd" })).toBe("br");
   expect(await enc({ "accept-encoding": "identity" })).toBeNull();
   s.stop();
 });
 test("compress: false sends the stream as is", async () => {
   const s = Bun.serve({ port: 0, fetch: (req) => cogitoResponse(req, async () => {}, { compress: false }) });
   expect((await fetch(`http://localhost:${s.port}/`, { method: "POST", headers: { "accept-encoding": "zstd" } })).headers.get("content-encoding")).toBeNull(); s.stop();
+});
+
+test("bin keeps steps, usage, extensions and unknown keys as they were sent", async () => {
+  const sent = [{ p: "web", st: "run", l: "Looking" }, { u: [8, 4] }, { x: { a: 1 } }, { z: "new" }];
+  const s = Bun.serve({ port: 0, fetch: (req) => cogitoResponse(req, async (emit) => { for (const f of sent) emit(f); }) });
+  const fr = await collect(cogito(`http://localhost:${s.port}/`, {}, { start: "bin" }));
+  expect(fr.slice(1)).toEqual([...sent, { d: 1 }]); s.stop();
 });

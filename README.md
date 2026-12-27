@@ -10,6 +10,9 @@ wire format, not a renamed "loading...". Plain `fetch`, no SDK, works in today's
 - [examples/chat/](examples/chat/): a standalone multi-turn chat app on cogito, `bun examples/chat/server.mjs` (fake model; set `ANTHROPIC_API_KEY` for a real one over plain fetch, no SDK)
 - [docs/bench/](docs/bench/): wire-format benchmark and results
 
+**Try it: [cogito.flisk.si](https://cogito.flisk.si)** (the [small demo](examples/) and the [chat](https://cogito.flisk.si/chat), fake models, nothing stored).
+**How it works, with pictures: [the article](https://pages.flisk.si/@flisk-sh/cogito/).**
+
 First users: chat.flisk.si and inference.flisk.si.
 
 ```js
@@ -20,4 +23,4 @@ for await (const f of cogito("/v1/cogito", { messages })) {
 }
 ```
 
-Test: `bun test client`. Draft, not a standard.
+Test: `bun test client server examples`. Draft, not a standard.

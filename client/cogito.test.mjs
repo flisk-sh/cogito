@@ -40,3 +40,14 @@ test("incomplete stream throws", async () => {
   await expect(collect(cogito(`http://localhost:${s.port}/`, {}))).rejects.toThrow("without a done");
   s.stop();
 });
+
+test("reads a body that has no async iterator (Safari before 27), with one request", async () => {
+  let posts = 0;
+  const fetchImpl = async () => {
+    posts++;
+    const real = new Response(nd(frames)).body;
+    return { ok: true, status: 200, headers: new Headers({ "content-type": "application/vnd.flisk.cogito+ndjson" }), body: { getReader: () => real.getReader() } };
+  };
+  expect(await collect(cogito("https://example.test/", {}, { fetchImpl }))).toEqual(frames);
+  expect(posts).toBe(1);
+});
