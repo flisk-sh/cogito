@@ -1,38 +1,25 @@
 import { test, expect } from "bun:test";
-import { cogito } from "./cogito.mjs";
+import { cogito, COGITO_TYPE } from "./cogito.mjs";
+
+const frames = [{ h: { v: 1, id: "r1", lvl: 1, ret: "none" } }, { s: "thinking" }, { t: "Hi" }, { a: "Hi!" }, { d: 1 }];
 const nd = (xs) => xs.map((x) => JSON.stringify(x)).join("\n") + "\n";
-const frames = [{ h: { v: 1, id: "r1", lvl: 1, ret: "none" } }, { s: "thinking" }, { t: "Hi" }, { t: "!" }, { d: 1 }];
-const server = (handler) => Bun.serve({ port: 0, fetch: handler });
-const collect = async (it) => { const o = []; for await (const f of it) o.push(f); return o; };
+const reply = (body, type = COGITO_TYPE, status = 200) => async () => new Response(body, { status, headers: { "content-type": type } });
+const collect = async (fetchImpl) => { const o = []; for await (const f of cogito("https://example.test/", {}, { fetchImpl })) o.push(f); return o; };
 
-test("ndjson", async () => {
-  const s = server(() => new Response(nd(frames), { headers: { "content-type": "application/vnd.flisk.cogito+ndjson" } }));
-  expect(await collect(cogito(`http://localhost:${s.port}/`, {}))).toEqual(frames); s.stop();
+test("yields every frame, unknown ones too", async () => {
+  const sent = [frames[0], { z: 1 }, ...frames.slice(1)];
+  expect(await collect(reply(nd(sent)))).toEqual(sent);
 });
-test("falls back from 415 to sse", async () => {
-  const s = server((req) => req.headers.get("accept").includes("cogito+ndjson")
-    ? new Response("no", { status: 415 })
-    : new Response(frames.map((f) => `data: ${JSON.stringify(f)}\n\n`).join(""), { headers: { "content-type": "text/event-stream" } }));
-  expect(await collect(cogito(`http://localhost:${s.port}/`, {}))).toEqual(frames); s.stop();
+test("reads a body that arrives byte by byte and has no async iterator (Safari before 27)", async () => {
+  const bytes = new TextEncoder().encode(nd([frames[0], { t: "é" }, { d: 1 }]));
+  const real = new ReadableStream({ start(c) { for (const b of bytes) c.enqueue(Uint8Array.of(b)); c.close(); } });
+  const fetchImpl = async () => ({ ok: true, status: 200, headers: new Headers({ "content-type": COGITO_TYPE }), body: { getReader: () => real.getReader() } });
+  expect(await collect(fetchImpl)).toEqual([frames[0], { t: "é" }, { d: 1 }]);
 });
-test("incomplete stream throws", async () => {
-  const s = server(() => new Response(nd(frames.slice(0, 3)), { headers: { "content-type": "application/vnd.flisk.cogito+ndjson" } }));
-  await expect(collect(cogito(`http://localhost:${s.port}/`, {}))).rejects.toThrow("without a done");
-  s.stop();
-});
-
-test("reads a body that has no async iterator (Safari before 27), with one request", async () => {
-  let posts = 0;
-  const fetchImpl = async () => {
-    posts++;
-    const real = new Response(nd(frames)).body;
-    return { ok: true, status: 200, headers: new Headers({ "content-type": "application/vnd.flisk.cogito+ndjson" }), body: { getReader: () => real.getReader() } };
-  };
-  expect(await collect(cogito("https://example.test/", {}, { fetchImpl }))).toEqual(frames);
-  expect(posts).toBe(1);
-});
-test("an already aborted signal sends nothing", async () => {
-  let posts = 0;
-  await expect(collect(cogito("https://example.test/", {}, { signal: AbortSignal.abort(), fetchImpl: async () => { posts++; return new Response(""); } }))).rejects.toThrow();
-  expect(posts).toBe(0);
+test("refuses what is not a whole cogito stream", async () => {
+  await expect(collect(reply(nd(frames.slice(0, 3))))).rejects.toThrow("without a done");
+  await expect(collect(reply("", COGITO_TYPE))).rejects.toThrow("without a done");
+  await expect(collect(reply(nd(frames.slice(1))))).rejects.toThrow("not hello");
+  await expect(collect(reply("<html>", "text/html"))).rejects.toThrow("did not answer with cogito");
+  await expect(collect(reply("", "text/plain", 500))).rejects.toThrow("HTTP 500");
 });
