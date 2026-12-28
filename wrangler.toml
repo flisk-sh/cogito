@@ -4,7 +4,7 @@ compatibility_date = "2026-10-01"
 routes = [{ pattern = "cogito.flisk.si", custom_domain = true }]
 
 # The pages and the browser client are served as text.
-rules = [{ type = "Text", globs = ["**/*.html", "**/client/cogito.mjs"], fallthrough = true }]
+rules = [{ type = "Text", globs = ["**/*.html", "**/client/cogito.mjs"], fallthrough = true }, { type = "Data", globs = ["**/*.png"], fallthrough = true }]
 
 [observability.logs]
 enabled = true
