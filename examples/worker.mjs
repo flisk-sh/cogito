@@ -1,4 +1,4 @@
-// The two demos, live at https://cogito.flisk.si. Fake models only: no key, nothing stored.
+// The two demos, live at https://cogito.flisk.si. Fake models only: no key, nothing typed is stored.
 import { cogitoResponse } from "../server/cogito-server.mjs";
 import { fakeModel } from "./model.mjs";
 import { fakeModel as chatModel } from "./chat/models.mjs";
