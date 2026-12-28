@@ -1,5 +1,11 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>cogito chat</title>
+<title>Flisk Cogito chat: a chat that shows its work</title>
+<meta name="description" content="A chat that shows what the model is doing while you wait, with a fake model.">
+<link rel="canonical" href="https://cogito.flisk.si/chat">
+<meta property="og:title" content="Flisk Cogito chat: a chat that shows its work">
+<meta property="og:description" content="A chat that shows what the model is doing while you wait, with a fake model.">
+<meta property="og:url" content="https://cogito.flisk.si/chat">
+<meta property="og:image" content="https://cogito.flisk.si/og.png">
 <script defer data-domain="cogito.flisk.si" src="https://analytics.flisk.si/a.js"></script>
 <script defer src="https://flisk.si/assets/bar.js" data-product="Cogito" data-icon="flisk" data-accent="#22c55e" data-text="A chat that shows what the model is doing, with a fake model."></script>
 <style>
@@ -21,7 +27,7 @@
 <header><div class="wrap" style="width:100%;display:flex;justify-content:space-between"><b>cogito chat</b><span>
  <select id="lvl" aria-label="thinking level"><option value="0">state</option><option value="1" selected>steps</option><option value="2">reasoning</option></select></span></div></header>
 <div id="log"><div class="wrap" id="msgs"></div></div>
-<form id="f"><div class="wrap"><textarea id="q" rows="1" placeholder="Ask anything. Try: what is the price of coffee" aria-label="message" autofocus></textarea><button id="go">Send</button></div></form>
+<form id="f"><div class="wrap"><textarea id="q" rows="1" placeholder="Ask anything. Try: what is the price of coffee" aria-label="message" autofocus></textarea><button id="go" data-flisk-event="demo-send">Send</button></div></form>
 <script type="module">
 import { cogito } from "/cogito.mjs";
 const $ = (id) => document.getElementById(id), msgs = $("msgs"), log = $("log");

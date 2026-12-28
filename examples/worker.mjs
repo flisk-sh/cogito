@@ -6,6 +6,8 @@ import { chatRoute } from "./chat/route.mjs";
 import demoPage from "./web/index.html";
 import chatPage from "./chat/web/index.html";
 import client from "../client/cogito.mjs";
+import missingPage from "./web/404.html";
+import ogImage from "./web/og.png";
 
 const file = (body, type) => new Response(body, { headers: { "content-type": `${type}; charset=utf-8` } });
 
@@ -20,6 +22,7 @@ export default {
     if (pathname === "/") return file(demoPage, "text/html");
     if (pathname === "/chat") return file(chatPage, "text/html");
     if (pathname === "/cogito.mjs") return file(client, "text/javascript");
-    return new Response("not found", { status: 404 });
+    if (pathname === "/og.png") return new Response(ogImage, { headers: { "content-type": "image/png" } });
+    return new Response(missingPage, { status: 404, headers: { "content-type": "text/html; charset=utf-8" } });
   },
 };

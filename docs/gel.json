@@ -1,5 +1,6 @@
 {
   "mode": "report",
+  "finished": { "what": "Sent a message to a demo", "event": ["demo-send"] },
   "guards": {
     "secret-scan": "report",
     "pinned-actions": "report",
