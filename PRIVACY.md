@@ -24,6 +24,10 @@ GEL found nothing here in the code it can read.
 
 GEL found nothing here in the code it can read.
 
+## Visit counts
+
+The demo pages at cogito.flisk.si count visits with Flisk Analytics, with no cookie, as every Flisk site does: see [Visit counts](https://flisk.si/privacy/#visit-counts). What you type into the demo is not part of it.
+
 ## Contact
 
 Questions or a request to remove your data: open an issue at https://github.com/flisk-sh/cogito/issues.
