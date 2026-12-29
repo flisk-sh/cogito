@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Written by GEL (flisk-sh/gel ADR 0066) from the pages this site links to. GEL adds new pages and takes out dead ones. To keep the list by hand, remove this line. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://cogito.flisk.si/</loc></url>
+  <url><loc>https://cogito.flisk.si/chat</loc></url>
+</urlset>
