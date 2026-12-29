@@ -54,3 +54,15 @@ test("what counts as finished is a button on the demo pages", async () => {
   expect(gel.finished.event).toEqual(["demo-send"]);
   for (const path of ["/", "/chat"]) expect(await (await get(path)).text()).toContain('data-flisk-event="demo-send"');
 });
+
+// A deploy fails, and is not rolled back, when a page lacks the text deploy.yml looks for.
+test("the pages have the text the deploy checks for", async () => {
+  const workflow = await Bun.file(fileURLToPath(new URL("../.github/workflows/deploy.yml", import.meta.url))).text();
+  const checks = [...workflow.matchAll(/^ {8}(\/\S*) 200(?: (.+))?$/gm)];
+  expect(checks.length).toBeGreaterThan(0);
+  for (const [, path, text = ""] of checks) {
+    const res = await get(path);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain(text);
+  }
+});
