@@ -8,47 +8,144 @@
 <meta property="og:image" content="https://cogito.flisk.si/og.png">
 <script defer data-domain="cogito.flisk.si" src="https://analytics.flisk.si/a.js"></script>
 <script defer src="https://flisk.si/assets/bar.js" data-product="Cogito" data-icon="flisk" data-accent="#22c55e" data-text="A live demo of the cogito protocol, with a fake model."></script>
+<script defer src="https://flisk.si/assets/footer.js"></script>
+<link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1">
 <style>
- :root{color-scheme:light dark;--bg:#faf8f3;--fg:#111;--mut:#777;--line:#ddd}
- @media(prefers-color-scheme:dark){:root{--bg:#111;--fg:#eee;--mut:#999;--line:#333}}
- body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
- main{max-width:640px;margin:0 auto;padding:32px 16px}
- h1{font-size:20px;margin:0 0 4px} p.sub{color:var(--mut);margin:0 0 24px}
- form{display:flex;gap:8px;flex-wrap:wrap} input{flex:1;min-width:160px;padding:10px;border:1px solid var(--line);background:transparent;color:inherit}
- select,button{padding:10px;border:1px solid var(--fg);background:var(--fg);color:var(--bg);cursor:pointer} select{background:transparent;color:inherit;border-color:var(--line)}
- #status{margin:24px 0 8px;min-height:1.5em;color:var(--mut)} #status.on::after{content:"...";animation:d 1s steps(4) infinite}
- @keyframes d{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
- #steps{list-style:none;padding:0;margin:0 0 12px;font-size:14px;color:var(--mut)} #answer{white-space:pre-wrap;border-top:1px solid var(--line);padding-top:12px;min-height:3em}
- #meta{font-size:12px;color:var(--mut);margin-top:16px}
- .about{margin-top:40px;font-size:14px;color:var(--mut)} .about a{color:inherit}
+@font-face{font-family:Handjet;src:url(https://raw.githubusercontent.com/flisk-sh/gel/ad4ab189d0234542ebc16a4559298b046ad6f2b5/site/public/assets/handjet.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:light dark;--paper:light-dark(#fcfbf8,#10110f);--alt:light-dark(#f4f3ee,#161815);--card:light-dark(#fff,#1c1f1b);--ink:light-dark(#12130f,#f2f2ea);--dim:light-dark(#5b5e54,#a9aca0);--line:light-dark(#e3e1d8,#2b2e29);--dot:light-dark(#d9d6cb,#2c302a);--acc:light-dark(#1f57c3,#9dbcff);--ok:light-dark(#166534,#6ee7a0);--bad:light-dark(#b91c1c,#fca5a5);--mono:"JetBrains Mono",ui-monospace,Menlo,monospace;--pad:clamp(20px,5.6vw,72px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.6 "Flisk Sans",system-ui,-apple-system,sans-serif;letter-spacing:normal;-webkit-font-smoothing:antialiased}
+h1, h2, h3 { font-weight:450; letter-spacing:-0.016em; }
+a{color:inherit;text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.skip{position:absolute;left:-9999px;top:8px;z-index:99;padding:8px 14px;background:var(--ink);color:var(--paper)}.skip:focus{left:8px}
+.hd{border-bottom:1px solid var(--line)}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 20px;min-height:64px;max-width:1280px;margin:0 auto;padding:0 var(--pad);font-size:14px}
+.top a{padding:12px 0;text-decoration:none}.top nav{display:flex;gap:22px}.top nav a:hover{box-shadow:inset 0 -2px 0 var(--acc)}
+.top .brand{font-size:17px;font-weight:600;letter-spacing:-.02em}
+section{border-bottom:1px solid var(--line)}
+.wrap{max-width:1232px;margin:auto;padding:72px calc(var(--pad) - 24px);border-inline:1px solid var(--line)}
+.hero .wrap{display:grid;gap:40px 56px;padding-block:40px 56px;background:radial-gradient(circle,var(--dot) 1.05px,transparent 1.35px) 6px 6px/21.6px 21.6px}
+.wrap>*{min-width:0}
+h1{margin:0;font-size:clamp(42px,4.2vw,52px);line-height:1;font-weight:400;letter-spacing:-.05em}
+.px{display:block;font-family:Handjet,sans-serif;font-weight:520;font-size:1.13em;line-height:.9;letter-spacing:-.02em;color:var(--acc);font-variation-settings:"ELSH" 2,"ELGR" 1}
+h2{margin:0 0 24px;font-size:clamp(30px,3.4vw,42px);line-height:1.08;font-weight:400;letter-spacing:-.04em}
+h3{margin:0;font-size:18px;line-height:1.3;font-weight:500;letter-spacing:-.02em}
+.lead{margin:20px 0 24px;max-width:36ch;font-size:18px;line-height:1.5;color:var(--dim)}
+.cap{margin:0 0 16px;font:500 12px/1.4 var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--dim)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 30px -26px #0009}
+.btn{display:inline-flex;align-items:center;min-height:52px;padding:10px 22px;border:1px solid var(--line);border-radius:11px;background:var(--card);color:var(--ink);font:inherit;font-weight:500;text-decoration:none;cursor:pointer}
+.btn:hover{border-color:var(--ink)}.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--paper)}.btn:disabled{opacity:.6}
+.steps{display:grid;gap:32px 40px;margin:0;padding:0;list-style:none;counter-reset:s}
+.steps li{counter-increment:s}.steps li::before{content:counter(s);display:block;margin-bottom:8px;font:500 44px/1 Handjet,var(--mono);color:var(--acc)}
+.steps p{margin:6px 0 0;color:var(--dim)}
+.sk{display:block;height:.8em;margin:6px 0;border-radius:4px;background:var(--line);max-width:100%}
+footer{max-width:1232px;margin:0 auto;padding:24px calc(var(--pad) - 24px);font-size:14px;color:var(--dim)}
+@media(min-width:760px){.steps{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:981px){.hero .wrap{grid-template-columns:minmax(0,23rem) minmax(0,1fr)}}
+@media(max-width:639px){.wrap{border-inline:0}.wrap,footer{padding-inline:20px}}
+form{display:grid;gap:16px}
+label,legend{display:block;margin-bottom:6px;padding:0;font-size:14px;font-weight:500}
+.row{display:flex;gap:8px}
+#q{flex:1;min-width:0;min-height:52px;padding:10px 16px;font:inherit;color:inherit;background:var(--card);border:1px solid light-dark(#8d8f84,#6d7167);border-radius:11px}
+fieldset{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;border:0}
+fieldset label{display:flex;align-items:center;gap:8px;min-height:44px;margin:0;padding:0 14px 0 10px;font-size:15px;background:var(--card);border:1px solid var(--line);border-radius:11px;cursor:pointer}
+fieldset label:has(:checked){border-color:var(--ink)}
+[type=radio]{width:18px;height:18px;margin:0;accent-color:var(--acc)}
+.demo{display:grid;gap:32px 24px}
+.demo>*{min-width:0}
+.pane{height:26rem;overflow:auto}
+.see{padding:20px 24px}
+.asked{width:fit-content;max-width:85%;margin:0 0 20px auto;padding:10px 16px;border-radius:14px 14px 4px 14px;background:var(--alt);overflow-wrap:anywhere}
+#status{min-height:1.6em;color:var(--dim)}#status.on{color:var(--acc);font-weight:500}#status.on::after{content:"...";animation:d 1s steps(4) infinite}
+@keyframes d{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+#steps{margin:0 0 12px;padding:0;list-style:none;font-size:14px;color:var(--dim)}
+#answer{white-space:pre-wrap;overflow-wrap:anywhere}
+#wire{margin:0;padding:16px 20px;font:13px/1.7 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+#wire b{color:var(--acc);font-weight:500}
+#meta{min-height:3em;margin:12px 0 0;font-size:14px;color:var(--dim)}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0 0}
+.duo{display:grid;gap:40px 56px}.duo>*{min-width:0}
+.duo p{margin:0 0 16px}
+pre.code{margin:0;padding:16px 20px;overflow-x:auto;font:14px/1.6 var(--mono)}
+@media(min-width:760px){.demo{grid-template-columns:1fr 1fr}}
+@media(min-width:981px){.duo{grid-template-columns:1fr 1fr}}
+@media(max-width:759px){.pane{height:auto;min-height:14rem;max-height:22rem}}
+@media(prefers-reduced-motion:reduce){#status.on::after{animation:none}}
 </style>
-<main>
- <h1>cogito demo</h1><p class="sub">A fake model streaming over plain fetch. No SDK.</p>
- <form id="f"><input id="q" value="what is cogito?" aria-label="prompt">
-  <select id="lvl" aria-label="level"><option value="0">level 0: state</option><option value="1" selected>level 1: steps</option><option value="2">level 2: reasoning</option></select><button data-flisk-event="demo-send">Send</button></form>
- <div id="status" aria-live="polite"></div><ul id="steps"></ul><div id="answer"></div><div id="meta"></div>
- <p class="about">Cogito is a small convention for showing what a model is doing while a person waits. A program sends one POST and reads one JSON object per line: thinking, searching, writing, then the answer. Nothing you type here is stored; visits are counted.</p>
- <p class="about"><a href="/chat">Try the chat demo</a> · <a href="https://github.com/flisk-sh/cogito/blob/main/SPEC.md">Read the rules</a> · <a href="https://github.com/flisk-sh/cogito">Code on GitHub</a></p>
+<a class="skip" href="#main">Skip to content</a>
+<div class="hd"><div class="top"><a class="brand" href="/">Cogito</a><nav aria-label="Cogito"><a href="/chat">Chat demo</a><a href="https://github.com/flisk-sh/cogito/blob/main/SPEC.md">The rules</a><a href="https://github.com/flisk-sh/cogito">GitHub</a></nav></div></div>
+<main id="main" tabindex="-1">
+<section class="hero"><div class="wrap">
+<div>
+<h1>Don't stare at a spinner. <span class="px">See it think.</span></h1>
+<p class="lead">Cogito is a small convention for showing what a model is doing while a person waits. Try it with a fake model.</p>
+<form id="f">
+<div><label for="q">Ask something</label>
+<div class="row"><input id="q" value="what is cogito?" maxlength="200"><button class="btn primary" data-flisk-event="demo-send">Send</button></div></div>
+<fieldset><legend>How much it tells</legend>
+<label><input type="radio" name="lvl" value="0"> State</label>
+<label><input type="radio" name="lvl" value="1" checked> Steps</label>
+<label><input type="radio" name="lvl" value="2"> Reasoning</label></fieldset>
+</form>
+<p id="meta"></p>
+</div>
+<div class="demo">
+<div><h2 class="cap">What the person sees</h2>
+<div class="card pane see"><p class="asked" id="asked"></p><div id="status" aria-live="polite"></div><ul id="steps"></ul><div id="answer"></div></div></div>
+<div><h2 class="cap">What the server sends</h2>
+<pre class="card pane" id="wire" tabindex="0"></pre></div>
+</div>
+</div></section>
+<section><div class="wrap duo">
+<div><h2>One POST, one line at a time</h2>
+<p>A program sends one POST and reads one JSON object per line: thinking, searching, writing, then the answer.</p>
+<p>It runs over plain fetch. There is no SDK, and the reader is one small file without dependencies.</p>
+<p class="links"><a class="btn" href="https://github.com/flisk-sh/cogito/blob/main/SPEC.md">Read the rules</a><a class="btn" href="/chat">Try the chat demo</a></p></div>
+<div><pre class="card code" tabindex="0"><code>import { cogito } from "./client/cogito.mjs";
+
+for await (const f of cogito("/v1/cogito", { messages })) {
+  if (f.s) setStatus(f.s);
+  if (f.t) answer += f.t;
+  if (f.a !== undefined) answer = f.a;
+}</code></pre></div>
+</div></section>
 </main>
+<footer>Nothing you type here is stored; visits are counted. The typeface Flisk Sans loads from GitHub (raw.githubusercontent.com, with its stylesheet from flisk.si), so GitHub receives your IP address.</footer>
 <script type="module">
 import { cogito } from "/cogito.mjs";
 const $ = (id) => document.getElementById(id);
-$("f").onsubmit = async (e) => {
-  e.preventDefault();
-  $("status").textContent = ""; $("steps").innerHTML = ""; $("answer").textContent = ""; $("meta").textContent = "";
-  const steps = {}; let reasoning = "", n = 0, t0 = performance.now(), first = null;
+let running;
+async function send() {
+  // A new question stops the answer before it.
+  running?.abort();
+  const { signal } = running = new AbortController();
+  const level = +new FormData($("f")).get("lvl"), prompt = $("q").value;
+  $("asked").textContent = prompt; $("status").textContent = ""; $("status").classList.remove("on");
+  $("steps").replaceChildren(); $("answer").textContent = ""; $("meta").textContent = ""; $("wire").replaceChildren();
+  const steps = {}; let reasoning, n = 0, t0 = performance.now(), first = null;
+  const step = () => $("steps").appendChild(document.createElement("li"));
   try {
-    for await (const f of cogito("/v1/cogito", { prompt: $("q").value }, { level: +$("lvl").value })) {
+    for await (const f of cogito("/v1/cogito", { prompt }, { level, signal })) {
+      if (signal.aborted) return;
       n++; first ??= performance.now() - t0;
-      if (f.h) $("meta").textContent = `run ${f.h.id}, level ${f.h.lvl}, retention ${f.h.ret}`;
+      const time = document.createElement("b");
+      time.textContent = `${((performance.now() - t0) / 1000).toFixed(2)}s `;
+      $("wire").append(time, `${JSON.stringify(f)}\n`); $("wire").scrollTop = $("wire").scrollHeight;
       if (f.s) { $("status").textContent = f.s; $("status").classList.add("on"); }
-      if (f.p) { let li = steps[f.p] ??= $("steps").appendChild(document.createElement("li")); li.textContent = `${f.st === "ok" ? "done" : f.st === "err" ? "failed" : "running"}: ${f.l ?? f.p}`; }
-      if (f.r) { reasoning += f.r; $("status").title = reasoning; }
+      if (f.p) { const li = steps[f.p] ??= step(); li.textContent = `${f.st === "ok" ? "done" : f.st === "err" ? "failed" : "running"}: ${f.l ?? f.p}`; }
+      if (f.r) { reasoning ??= step(); reasoning.textContent += f.r; }
       if (f.t) $("answer").textContent += f.t;
       if (f.a !== undefined) $("answer").textContent = f.a;
-      if (f.e) $("answer").textContent = "error: " + f.e.m;
-      if (f.d) { $("status").textContent = ""; $("status").classList.remove("on"); $("meta").textContent += `, ${n} frames, first frame ${first.toFixed(0)} ms, total ${(performance.now() - t0).toFixed(0)} ms`; }
+      if (f.e) { $("answer").textContent = "error: " + f.e.m; $("status").textContent = ""; $("status").classList.remove("on"); }
+      if (f.d) { $("status").textContent = ""; $("status").classList.remove("on"); $("meta").textContent = `${n} lines. The first came after ${first.toFixed(0)} ms, the last after ${(performance.now() - t0).toFixed(0)} ms.`; }
     }
-  } catch (err) { $("status").classList.remove("on"); $("status").textContent = "failed: " + err.message; }
-};
+  } catch (err) {
+    if (signal.aborted) return;
+    $("status").classList.remove("on"); $("status").textContent = "failed: " + err.message;
+  }
+}
+$("f").onsubmit = (e) => { e.preventDefault(); send(); };
+// The page opens with a run, so the first look already shows what cogito is.
+send();
 </script></html>
