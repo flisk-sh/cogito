@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://cogito.flisk.si/sitemap.xml
