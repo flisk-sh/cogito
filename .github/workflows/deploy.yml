@@ -17,7 +17,7 @@ jobs:
     with:
       url: https://cogito.flisk.si
       checks: |
-        / 200 cogito demo
+        / 200 Cogito demo
         /chat 200
         /cogito.mjs 200
       database: false
