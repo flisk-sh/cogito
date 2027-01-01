@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: flisk-sh/pages@d8dcb3f0f051c4dd25f4742bcaf47a7fc6343d35 # main
+      - uses: flisk-sh/pages@f1e713d0b556b6ec1d97eefecf842c6626b2876a # main
         with:
           path: docs/article
           command: publish
